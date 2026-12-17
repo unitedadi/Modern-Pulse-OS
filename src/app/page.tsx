@@ -612,13 +612,24 @@ export default function Home() {
   }, [fetchWithAuth, modal, orderCustomer, orderTab]);
 
   const filteredCustomers = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim().toLowerCase().replace(/\s+/g, " ");
     if (!q) return customers;
-    return customers.filter((customer) =>
-      [customer.name, customer.email, customer.phone].some((value) =>
-        value.toLowerCase().includes(q),
-      ),
-    );
+    const exact: Customer[] = [];
+    const partial: Customer[] = [];
+    for (const customer of customers) {
+      const name = customer.name.trim().toLowerCase().replace(/\s+/g, " ");
+      const parts = name.split(" ");
+      const firstLast = parts.length > 2 ? `${parts[0]} ${parts.at(-1)}` : name;
+      if (name === q || firstLast === q) {
+        exact.push(customer);
+      } else if (
+        name.includes(q) || firstLast.includes(q) ||
+        customer.email.toLowerCase().includes(q) || customer.phone.includes(q)
+      ) {
+        partial.push(customer);
+      }
+    }
+    return [...exact, ...partial];
   }, [customers, search]);
 
   function flash(message: string) {

@@ -21,7 +21,7 @@ function find(element, name) {
 }
 
 // Exercise the page's real event handlers with isolated hook state and no network writes.
-function fixture(members, labProducts = []) {
+function fixture(members, labProducts = [], customers = []) {
   const state = [];
   const requests = [];
   let cursor = 0;
@@ -49,7 +49,7 @@ function fixture(members, labProducts = []) {
       return require(name);
     },
     fetch: async (url, init) => {
-      if (!init.body) return Response.json({ members, slots: [], labProducts });
+      if (!init.body) return Response.json({ members, slots: [], labProducts, customers });
       requests.push({ url, body: JSON.parse(init.body) });
       return Response.json({ error: "slot_no_longer_available" }, { status: 409 });
     },
@@ -134,4 +134,25 @@ test("the rendered Lab picker includes all four individual tests, and adding one
   modal = find(f.render(), "OrderModal").props;
   assert.equal(modal.cart[0].productId, products[0].productId);
   assert.equal(modal.cartTotal, 69);
+});
+
+test("customer search prioritizes first and last names across middle names", async () => {
+  const rows = [
+    { ...customer, id: "other", name: "Taylor Alex Smith" },
+    { ...customer, id: "target", name: "Alex Lee Jordan Smith", email: "alex@example.org", phone: "+971500000002" },
+    { ...customer, id: "unrelated", name: "Alex Jones" },
+  ];
+  const f = fixture([], [], rows);
+  await f.loadCatalog();
+  function search(query) {
+    find(f.render(), "CustomersView").props.onSearch(query);
+    return Array.from(find(f.render(), "CustomersView").props.customers, row => row.id);
+  }
+  assert.deepEqual(search("Alex Smith"), ["target", "other"]);
+  assert.deepEqual(search("  ALEX   smith "), ["target", "other"]);
+  assert.deepEqual(search("Alex Lee Jordan Smith"), ["target"]);
+  assert.deepEqual(search("alex@EXAMPLE"), ["target"]);
+  assert.deepEqual(search("000002"), ["target"]);
+  assert.deepEqual(search("Alex Brown"), []);
+  assert.deepEqual(search(""), rows.map(row => row.id));
 });
